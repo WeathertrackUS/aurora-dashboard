@@ -83,7 +83,14 @@ Edit the `alert_config.json` file in the root directory:
 
 ## Data Sources
 
-All data is sourced from NOAA Space Weather Prediction Center (SWPC):
+The interactive aurora map uses Leaflet with OpenStreetMap tiles; no map API key
+is required. The basemap is styled for the dark dashboard, including Save View
+and Copy View exports. Map data is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+The public tile service is best-effort and subject to the
+[OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/);
+keep browser caching and referrers enabled and do not bulk-download tiles.
+
+Space weather data is sourced from NOAA Space Weather Prediction Center (SWPC):
 - Solar Wind: https://services.swpc.noaa.gov/products/solar-wind/
 - Kp Index: https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json
 - NOAA Scales: https://services.swpc.noaa.gov/products/noaa-scales.json

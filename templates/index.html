@@ -177,6 +177,11 @@
             color: var(--text-primary);
         }
 
+        /* Darken only the basemap, preserving the aurora overlay's probability colors. */
+        .aurora-basemap .leaflet-tile {
+            filter: invert(1) hue-rotate(180deg) saturate(0.35) brightness(0.85) contrast(0.9);
+        }
+
         .aurora-interactive-map .leaflet-control-attribution {
             background: rgba(5, 10, 14, 0.72);
             color: rgba(237, 243, 247, 0.68);
@@ -2487,13 +2492,13 @@
 
         .dashboard-grid.export-desktop {
             display: grid !important;
-            grid-template-columns: minmax(0, 1.75fr) minmax(360px, 1.08fr) !important;
-            grid-template-rows: minmax(60px, 0.4fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) auto !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            grid-template-rows: 106px 500px 220px 220px 256px !important;
             gap: 0.5rem !important;
             width: 1600px !important;
             min-width: 1600px !important;
             max-width: none !important;
-            min-height: 1200px !important;
+            min-height: 0 !important;
             padding: 0 !important;
             margin: 0 !important;
             position: fixed !important;
@@ -2504,7 +2509,8 @@
         }
 
         .dashboard-grid.export-desktop .map-panel {
-            grid-row: 1 / span 5 !important;
+            grid-column: 1 / -1 !important;
+            grid-row: 2 !important;
             min-height: 400px !important;
             max-height: none !important;
             height: auto !important;
@@ -2522,10 +2528,10 @@
 
         .dashboard-grid.export-desktop .chart-container {
             width: 100% !important;
-            height: calc(100% - 28px) !important;
+            height: calc(100% - 60px) !important;
             min-height: 70px !important;
             position: absolute !important;
-            bottom: 0 !important;
+            bottom: 10px !important;
             left: 0 !important;
             right: 0 !important;
             margin-top: 0 !important;
@@ -2565,24 +2571,22 @@
 
         .dashboard-grid.export-desktop .mag-chart-wrapper .chart-container,
         .dashboard-grid.export-desktop .power-chart-wrapper .chart-container {
-            height: calc(100% - 28px) !important;
+            height: calc(100% - 60px) !important;
             min-height: 70px !important;
         }
     </style>
     <link rel="stylesheet" href="/static/wtus-ui.css">
+    <link rel="stylesheet" href="/static/geomagnetic.css">
 </head>
-<body data-flare-alert-enabled="false">
+<body class="geomag-page geomag-simple" data-flare-alert-enabled="false">
     <div class="bg-noise"></div>
     <nav class="navbar">
         <a href="/" class="brand">
             <span class="brand-full">WTUS Space Weather Dashboard</span>
             <span class="brand-short">WTUS SpaceWx</span>
         </a>
-        <button class="mobile-menu-toggle" onclick="toggleMobileMenu()" aria-label="Toggle menu">
-            ☰
-        </button>
         <div class="nav-links" id="nav-links">
-            <a href="/" class="nav-link active">Geomagnetic Activity</a>
+            <a href="/" class="nav-link active" aria-current="page">Geomagnetic Activity</a>
             <a href="/solar" class="nav-link">Solar Activity</a>
             <a href="/historical" class="nav-link">Historical Data</a>
         </div>
@@ -2597,6 +2601,7 @@
     <div class="mobile-page-switcher" aria-label="Quick page switch" hidden>
         <a href="/" class="mobile-page-link active">Geomagnetic</a>
         <a href="/solar" class="mobile-page-link">Solar</a>
+        <a href="/historical" class="mobile-page-link">Historical</a>
     </div>
 
     <script>
@@ -2669,9 +2674,38 @@
     </section>
 
     <main class="main-container">
+        <header class="geomag-heading">
+            <div>
+                <h1>Geomagnetic activity</h1>
+                <p>Solar wind, Earth's magnetic field, and aurora conditions.</p>
+            </div>
+            <div class="geomag-source">
+                <span>NOAA Space Weather Prediction Center</span>
+                <span>Updates every 60 seconds</span>
+            </div>
+        </header>
 
         <!-- Left Column: Main Visualization -->
         <div class="dashboard-grid">
+            <div class="chart-panel kp-panel">
+                <div class="kp-reading">
+                    <div class="chart-title">Planetary Kp index</div>
+                    <div class="chart-value" id="kp-value-text">--</div>
+                </div>
+                <div class="kp-meter">
+                     <div id="g-scale-display">
+                        -- <span>NOAA storm scale</span>
+                     </div>
+                     <div class="kp-track">
+                         <div class="kp-fill" id="kp-fill"></div>
+                     </div>
+                     <div class="kp-scale-labels" aria-hidden="true">
+                        <span>0</span><span>1</span><span>2</span><span>3</span><span>4</span>
+                        <span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>
+                     </div>
+                </div>
+            </div>
+
             <!-- Map Panel -->
             <div class="map-panel">
                 <div class="loading-overlay" id="loading-overlay">
@@ -2679,20 +2713,21 @@
                     <p>Updating Data...</p>
                 </div>
                 <div class="aurora-map-shell">
+                    <div class="aurora-map-toolbar">
+                        <div class="aurora-map-title">
+                            <strong>Live Auroral Oval</strong>
+                            <span id="aurora-map-updated">Loading SWPC OVATION data...</span>
+                        </div>
+                        <div class="aurora-map-actions">
+                            <button type="button" class="map-tool-btn" onclick="resetAuroraMapView()">Reset</button>
+                            <button type="button" class="map-tool-btn" onclick="downloadAuroraMapView()">Save View</button>
+                            <button type="button" class="map-tool-btn" onclick="copyAuroraMapView()">Copy View</button>
+                        </div>
+                    </div>
                     <div class="aurora-map-frame">
                         <div id="aurora-interactive-map" class="aurora-interactive-map" aria-label="Interactive auroral oval map"></div>
-                        <div class="aurora-map-toolbar">
-                            <div class="aurora-map-title">
-                                <strong>Live Auroral Oval</strong>
-                                <span id="aurora-map-updated">Loading SWPC OVATION data...</span>
-                            </div>
-                            <div class="aurora-map-actions">
-                                <button type="button" class="map-tool-btn" onclick="resetAuroraMapView()">Reset</button>
-                                <button type="button" class="map-tool-btn" onclick="downloadAuroraMapView()">Save View</button>
-                                <button type="button" class="map-tool-btn" onclick="copyAuroraMapView()">Copy View</button>
-                            </div>
-                        </div>
                         <div class="aurora-map-legend">
+                            <div class="aurora-legend-label">Aurora probability</div>
                             <div class="aurora-map-gradient"></div>
                             <div class="aurora-map-legend-row">
                                 <span>5%</span>
@@ -2707,50 +2742,25 @@
             
             <!-- Charts Column -->
             <div class="chart-panel">
-                <div class="chart-title">PLANETARY K-INDEX</div>
-                <div class="chart-value" id="kp-value-text">--</div>
-                <div style="height: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: 1.25rem;">
-                     <div id="g-scale-display" style="text-align: center; margin-bottom: 0.5rem; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 1.2rem; color: var(--text-secondary); opacity: 0.5; line-height: 1;">
-                        G0 <span style="font-size: 0.7rem; font-weight: 400; opacity: 0.7;">STORM SCALE</span>
-                     </div>
-                     <div class="kp-track" style="height: 10px; background: rgba(255,255,255,0.1); border-radius: 2px;">
-                         <div class="kp-fill" id="kp-fill" style="border-radius: 2px;"></div>
-                     </div>
-                     <div class="kp-ticks" style="margin-top: 4px;">
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                        <div class="kp-tick"></div>
-                     </div>
-                </div>
-            </div>
-
-            <div class="chart-panel">
-                <div class="chart-title">SOLAR WIND SPEED</div>
+                <div class="chart-title">Solar wind speed</div>
                 <div class="chart-value" id="chart-val-speed">--</div>
                 <div id="chart-speed" class="chart-container"></div>
             </div>
             
             <div class="chart-panel">
-                <div class="chart-title">PROTON DENSITY</div>
+                <div class="chart-title">Proton density</div>
                 <div class="chart-value" id="chart-val-density">--</div>
                 <div id="chart-density" class="chart-container"></div>
             </div>
             
             <div class="chart-panel">
-                <div class="chart-title">IMF Bt</div>
+                <div class="chart-title">IMF Bt <span class="chart-label-detail">Total field</span></div>
                 <div class="chart-value" id="chart-val-bt">--</div>
                 <div id="chart-bt" class="chart-container"></div>
             </div>
             
             <div class="chart-panel">
-                <div class="chart-title">IMF Bz</div>
+                <div class="chart-title">IMF Bz <span class="chart-label-detail">North / south</span></div>
                 <div class="chart-value" id="chart-val-bz">--</div>
                 <div id="chart-bz" class="chart-container"></div>
             </div>
@@ -2759,13 +2769,13 @@
             <div class="chart-panel bottom-charts-panel" style="grid-column: 1 / -1;">
                 <div class="bottom-charts-grid">
                     <div class="mag-chart-wrapper">
-                        <div class="chart-title">GOES MAGNETOMETER
+                        <div class="chart-title">GOES magnetometer
                             <span id="substorm-badge" class="substorm-badge">SUBSTORM: INACTIVE</span>
                         </div>
                         <div id="chart-mag" class="chart-container"></div>
                     </div>
                     <div class="power-chart-wrapper">
-                        <div class="chart-title">HEMISPHERIC POWER</div>
+                        <div class="chart-title">Hemispheric power</div>
                         <div class="chart-value" id="chart-val-power">--</div>
                         <div id="chart-power" class="chart-container"></div>
                     </div>
@@ -2806,7 +2816,7 @@
             <!-- Geomagnetic Forecast Card -->
             <div class="card card-forecast">
                 <div class="card-header">
-                    <div class="card-title">3-Day Geomagnetic Forecast</div>
+                    <div class="card-title">3-day geomagnetic forecast</div>
                 </div>
                 <div id="geomag-forecast-container" class="forecast-panel">
                     <p style="color: var(--text-secondary); font-style: italic; text-align: center; padding: 0.4rem; font-size: 0.85rem;">Loading forecast...</p>
@@ -2816,11 +2826,11 @@
             <!-- Controls Card -->
             <div class="card card-visibility">
                 <div class="card-header">
-                    <div class="card-title">Aurora Visibility</div>
+                    <div class="card-title">Aurora visibility</div>
                 </div>
                 <div style="padding: 0.4rem;">
                     <div style="margin-bottom: 0.4rem;">
-                        <label style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary); font-size: 0.75rem;">Your Latitude</label>
+                        <label for="user-latitude" style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary); font-size: 0.75rem;">Your latitude</label>
                         <input type="number" id="user-latitude" placeholder="e.g., 45.5" step="0.1" min="-90" max="90" 
                                style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.85rem;"
                                onchange="updateAuroraProbability()">
@@ -2832,53 +2842,36 @@
                 </div>
             </div>
 
-            <!-- Timezone Selector Card -->
-            <div class="card card-settings">
-                <div class="card-header">
-                    <div class="card-title">Display Settings</div>
-                </div>
-                <div style="padding: 0.4rem;">
-                    <label style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary); font-size: 0.75rem;">Timezone</label>
-                    <select id="timezone-selector" onchange="updateTimezone()" 
-                            style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.85rem;">
-                        <option value="UTC">UTC (Universal Time)</option>
-                        <option value="local">Local Time</option>
-                        <option value="America/New_York">Eastern Time</option>
-                        <option value="America/Chicago">Central Time</option>
-                        <option value="America/Denver">Mountain Time</option>
-                        <option value="America/Los_Angeles">Pacific Time</option>
-                        <option value="America/Anchorage">Alaska Time</option>
-                        <option value="Pacific/Honolulu">Hawaii Time</option>
-                    </select>
-                </div>
-            </div>
-
             <!-- Moon Phase Card -->
             <div class="card card-moon">
                 <div class="card-header">
-                    <div class="card-title">Current Moon Phase</div>
+                    <div class="card-title">Moon &amp; local conditions</div>
                 </div>
-                <div style="padding: 0.5rem; text-align: center;">
+                <div class="moon-card-body">
+                    <div class="moon-overview">
                     <canvas id="moon-canvas" width="200" height="200" style="width: 90px; height: 90px; margin-bottom: 0.3rem;"></canvas>
+                    <div class="moon-phase-copy">
                     <div style="font-weight: 600; margin-bottom: 0.15rem; color: var(--text-primary); font-size: 0.9rem;" id="moon-phase-name">New Moon</div>
                     <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.4rem;" id="moon-illumination">0% illuminated</div>
+                    </div>
+                    </div>
                     <div style="font-size: 0.7rem; color: var(--text-secondary); padding: 0.3rem; background: rgba(255,255,255,0.03); border-radius: 3px; line-height: 1.3;" id="moon-visibility-impact"></div>
                     <div style="display: grid; gap: 0.4rem; margin-top: 0.55rem; text-align: left;">
                         <div>
-                            <label style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">City / Town</label>
+                            <label for="moon-location-query" style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">City / Town</label>
                             <input type="text" id="moon-location-query" placeholder="e.g., Reykjavik or Vancouver, BC"
                                    style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.8rem;"
                                    onchange="calculateMoonPhase()">
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem;">
                             <div>
-                                <label style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">Latitude</label>
+                                <label for="moon-latitude" style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">Latitude</label>
                                 <input type="number" id="moon-latitude" placeholder="e.g., 45.5" step="0.0001" min="-90" max="90"
                                        style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.8rem;"
                                        onchange="calculateMoonPhase()">
                             </div>
                             <div>
-                                <label style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">Longitude</label>
+                                <label for="moon-longitude" style="display: block; margin-bottom: 0.2rem; color: var(--text-secondary); font-size: 0.68rem;">Longitude</label>
                                 <input type="number" id="moon-longitude" placeholder="e.g., -122.7" step="0.0001" min="-180" max="180"
                                        style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.8rem;"
                                        onchange="calculateMoonPhase()">
@@ -2898,7 +2891,29 @@
                 </div>
             </div>
 
-            <!-- Controls Card -->
+        </aside>
+        <section class="geomag-tools" aria-label="Display and dashboard controls">
+            <!-- Timezone Selector Card -->
+            <div class="card card-settings">
+                <div class="card-header">
+                    <div class="card-title">Display settings</div>
+                </div>
+                <div style="padding: 0.4rem;">
+                    <label for="timezone-selector" style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary); font-size: 0.75rem;">Timezone</label>
+                    <select id="timezone-selector" onchange="updateTimezone()"
+                            style="width: 100%; padding: 0.35rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 3px; color: var(--text-primary); font-family: var(--font-sans); font-size: 0.85rem;">
+                        <option value="UTC">UTC (Universal Time)</option>
+                        <option value="local">Local Time</option>
+                        <option value="America/New_York">Eastern Time</option>
+                        <option value="America/Chicago">Central Time</option>
+                        <option value="America/Denver">Mountain Time</option>
+                        <option value="America/Los_Angeles">Pacific Time</option>
+                        <option value="America/Anchorage">Alaska Time</option>
+                        <option value="Pacific/Honolulu">Hawaii Time</option>
+                    </select>
+                </div>
+            </div>
+
             <div class="card card-actions">
                 <div class="card-header">
                     <div class="card-title">Controls</div>
@@ -2916,7 +2931,7 @@
                 </div>
             </div>
 
-        </aside>
+        </section>
     </main>
     <footer>
         <p>Data provided by NOAA Space Weather Prediction Center</p>
@@ -2929,6 +2944,91 @@
     </div>
 
     <script>
+        const CHART_PALETTE = Object.freeze({
+            blue: '#91b7c6',
+            teal: '#a0c4bc',
+            violet: '#b3aac9',
+            quiet: '#8fbaa3',
+            caution: '#d5b074',
+            elevated: '#d6a17e',
+            storm: '#d58c85',
+            extreme: '#c995b5',
+            muted: '#9ba9b2'
+        });
+
+        // Muted intensity cues, expressed in each measurement's units.
+        // Alpha is intentionally low so grid lines and the trace remain legible.
+        const INTENSITY_COLORS = {
+            neutral: [90, 132, 130, 0.055],
+            quiet: [103, 160, 133, 0.14],
+            active: [163, 175, 128, 0.18],
+            elevated: [208, 177, 114, 0.23],
+            high: [213, 149, 114, 0.25],
+            storm: [204, 119, 127, 0.28],
+            extreme: [174, 121, 158, 0.30]
+        };
+        const INTENSITY_SCALES = {
+            speed: [[250, 'neutral'], [400, 'quiet'], [500, 'elevated'], [650, 'high'], [800, 'storm'], [1000, 'extreme']],
+            density: [[0, 'neutral'], [3, 'quiet'], [8, 'active'], [15, 'elevated'], [25, 'high'], [40, 'storm'], [60, 'extreme']],
+            bt: [[0, 'neutral'], [5, 'quiet'], [10, 'active'], [15, 'elevated'], [20, 'high'], [30, 'storm'], [45, 'extreme']],
+            bzNorth: [[0, [103, 160, 133, 0.025]], [10, [103, 160, 133, 0.13]], [30, [128, 175, 149, 0.22]]],
+            bzSouth: [[-50, 'extreme'], [-25, 'storm'], [-10, 'high'], [-5, [208, 177, 114, 0.14]], [0, [103, 160, 133, 0.025]]],
+            dst: [[-250, 'extreme'], [-100, 'storm'], [-50, 'elevated'], [-20, 'active'], [0, 'neutral'], [30, 'quiet']]
+        };
+        const chartIntensityFills = new WeakMap();
+
+        function createIntensityGradient(chart, scale) {
+            const stops = scale.map(([value, color]) => ({
+                value,
+                rgba: typeof color === 'string' ? INTENSITY_COLORS[color] : color
+            }));
+            const minimum = stops[0].value;
+            const maximum = stops[stops.length - 1].value;
+            const colorStops = [];
+
+            // Ease between neighboring colors instead of producing sharp bands.
+            // Sample the easing curve because canvas gradients interpolate linearly.
+            for (let index = 0; index < stops.length - 1; index += 1) {
+                const from = stops[index];
+                const to = stops[index + 1];
+                for (let step = 0; step < 12; step += 1) {
+                    const position = step / 12;
+                    const blend = position * position * (3 - 2 * position);
+                    const rgba = from.rgba.map((channel, channelIndex) => (
+                        channel + (to.rgba[channelIndex] - channel) * blend
+                    ));
+                    colorStops.push({
+                        offset: (from.value + (to.value - from.value) * position - minimum) / (maximum - minimum),
+                        color: `rgba(${rgba.slice(0, 3).map(Math.round).join(',')},${rgba[3].toFixed(4)})`
+                    });
+                }
+            }
+            colorStops.push({ offset: 1, color: `rgba(${stops[stops.length - 1].rgba.join(',')})` });
+
+            // Global canvas coordinates anchor colors to actual axis values, not
+            // the series' bounding box (which changes with its highest sample).
+            return new echarts.graphic.LinearGradient(
+                0, chart.convertToPixel({ yAxisIndex: 0 }, minimum),
+                0, chart.convertToPixel({ yAxisIndex: 0 }, maximum),
+                colorStops, true
+            );
+        }
+
+        function refreshChartIntensityFills(chart) {
+            const scales = chartIntensityFills.get(chart);
+            if (!scales || chart.isDisposed()) return;
+            chart.setOption({
+                series: scales.map(scale => ({
+                    areaStyle: { color: createIntensityGradient(chart, scale), opacity: 1 }
+                }))
+            });
+        }
+
+        function setChartIntensityFills(chart, scales) {
+            chartIntensityFills.set(chart, scales);
+            refreshChartIntensityFills(chart);
+        }
+
         // State
         let nextRefreshTime = Date.now() + 60000;
         let refreshTimer;
@@ -3273,13 +3373,13 @@
                 
                 // Color code based on severity
                 if (currentDst <= -100) {
-                    if (dstEl) dstEl.style.color = '#dc2626';
+                    if (dstEl) dstEl.style.color = CHART_PALETTE.storm;
                 } else if (currentDst <= -50) {
-                    if (dstEl) dstEl.style.color = '#f97316';
+                    if (dstEl) dstEl.style.color = CHART_PALETTE.elevated;
                 } else if (currentDst <= -20) {
-                    if (dstEl) dstEl.style.color = '#fbbf24';
+                    if (dstEl) dstEl.style.color = CHART_PALETTE.caution;
                 } else {
-                    if (dstEl) dstEl.style.color = '#22c55e';
+                    if (dstEl) dstEl.style.color = CHART_PALETTE.quiet;
                 }
             }
             
@@ -3297,12 +3397,6 @@
             const yMin = Math.min(minDst - padding, -5);
             const yMax = Math.max(maxDst + padding, 5);
             
-            // Normalize function to map Dst values to gradient positions (0 = bottom, 1 = top)
-            // Note: More negative Dst = more severe storm = should be red (at bottom of chart)
-            function normalizeDst(val) {
-                return Math.max(0, Math.min(1, (val - yMin) / (yMax - yMin)));
-            }
-            
             const option = {
                 backgroundColor: 'transparent',
                 grid: {
@@ -3315,7 +3409,7 @@
                     type: 'category',
                     data: times.map(formatDstTimestamp),
                     axisLine: { lineStyle: { color: '#444' } },
-                    axisLabel: { color: '#8b8b8b', fontSize: 8 },
+                    axisLabel: { color: '#9ba9b2', fontSize: 10 },
                     splitLine: { show: false }
                 },
                 yAxis: {
@@ -3324,7 +3418,7 @@
                     min: yMin,
                     max: yMax,
                     axisLine: { lineStyle: { color: '#444' } },
-                    axisLabel: { color: '#8b8b8b', fontSize: 8 },
+                    axisLabel: { color: '#9ba9b2', fontSize: 10 },
                     splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } }
                 },
                 series: [{
@@ -3333,23 +3427,11 @@
                     smooth: true,
                     symbol: 'none',
                     lineStyle: {
-                        color: '#94a3b8',
+                        color: CHART_PALETTE.blue,
                         width: 2
                     },
                     areaStyle: {
-                        // Dst gradient: NOAA-standard storm severity coloring
-                        // Positive/near-zero = quiet (teal), -20 = minor (green), -50 = moderate (amber), 
-                        // -100 = severe (orange-red), -200+ = extreme (deep red)
-                        color: new echarts.graphic.LinearGradient(0, 1, 0, 0, [
-                            { offset: 0, color: 'rgba(190, 24, 93, 0.45)' },
-                            { offset: normalizeDst(-200), color: 'rgba(220, 38, 38, 0.38)' },
-                            { offset: normalizeDst(-100), color: 'rgba(239, 68, 68, 0.32)' },
-                            { offset: normalizeDst(-50), color: 'rgba(249, 115, 22, 0.26)' },
-                            { offset: normalizeDst(-30), color: 'rgba(234, 179, 8, 0.2)' },
-                            { offset: normalizeDst(-20), color: 'rgba(163, 230, 53, 0.14)' },
-                            { offset: normalizeDst(0), color: 'rgba(20, 184, 166, 0.08)' },
-                            { offset: 1, color: 'rgba(56, 189, 248, 0.04)' }
-                        ])
+                        color: 'rgba(145, 183, 198, 0.10)'
                     },
                     markLine: {
                         silent: true,
@@ -3364,6 +3446,7 @@
                 }],
                 tooltip: {
                     trigger: 'axis',
+                    confine: true,
                     backgroundColor: 'rgba(0,0,0,0.8)',
                     borderColor: '#444',
                     textStyle: { color: '#fff', fontSize: 11 },
@@ -3377,6 +3460,7 @@
             };
             
             chart.setOption(option);
+            setChartIntensityFills(chart, [INTENSITY_SCALES.dst]);
         }
 
         function initInteractiveAuroraMap() {
@@ -3399,11 +3483,14 @@
                 attributionControl: true
             });
 
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            // Public OSM tiles need no API key; retain browser caching and referrers.
+            // Usage policy: https://operations.osmfoundation.org/policies/tiles/
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 8,
-                subdomains: 'abcd',
+                className: 'aurora-basemap',
                 crossOrigin: true,
-                attribution: '&copy; OpenStreetMap &copy; CARTO'
+                referrerPolicy: 'strict-origin-when-cross-origin',
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
             }).addTo(auroraMap);
 
             auroraOvalLayer = createAuroraOvalCanvasLayer();
@@ -3926,7 +4013,7 @@
             const panelWidth = Math.min(226, frameWidth - 24);
             const panelHeight = 74;
             const panelX = 14;
-            const panelY = frameHeight - panelHeight - 14;
+            const panelY = frameHeight - panelHeight - 32;
 
             appendRoundedRectPath(ctx, panelX, panelY, panelWidth, panelHeight, 12);
             ctx.fillStyle = 'rgba(7, 13, 18, 0.82)';
@@ -3965,7 +4052,7 @@
             ctx.textAlign = 'left';
         }
 
-        async function renderInteractiveAuroraMapBlob() {
+        async function renderInteractiveAuroraMapBlob({ includeTitle = true } = {}) {
             const frame = document.querySelector('.aurora-map-frame');
             const mapEl = document.getElementById('aurora-interactive-map');
             if (!frame || !mapEl) {
@@ -4000,7 +4087,9 @@
                         y: tileRect.top - frameRect.top,
                         width: tileRect.width,
                         height: tileRect.height,
-                        opacity: Number.parseFloat(getComputedStyle(tile).opacity || '1') || 1
+                        // Loaded export images should not inherit Leaflet's transient tile fade.
+                        opacity: 1,
+                        filter: getComputedStyle(tile).filter
                     };
                 } catch {
                     return null;
@@ -4013,10 +4102,12 @@
 
             for (const tile of tileRecords) {
                 ctx.globalAlpha = tile.opacity;
+                ctx.filter = tile.filter;
                 ctx.drawImage(tile.image, tile.x, tile.y, tile.width, tile.height);
             }
 
             ctx.globalAlpha = 1;
+            ctx.filter = 'none';
 
             const overlayCanvas = frame.querySelector('.aurora-oval-canvas');
             if (overlayCanvas) {
@@ -4030,8 +4121,19 @@
                 );
             }
 
-            drawAuroraExportTitle(ctx, frameRect.width);
+            if (includeTitle) drawAuroraExportTitle(ctx, frameRect.width);
             drawAuroraExportLegend(ctx, frameRect.width, frameRect.height);
+
+            // Canvas exports do not include Leaflet's attribution control.
+            const attribution = '\u00a9 OpenStreetMap contributors | openstreetmap.org/copyright';
+            ctx.font = '10px "Segoe UI", sans-serif';
+            const attributionWidth = Math.min(frameRect.width, ctx.measureText(attribution).width + 12);
+            ctx.fillStyle = 'rgba(5, 10, 14, 0.85)';
+            ctx.fillRect(frameRect.width - attributionWidth, frameRect.height - 20, attributionWidth, 20);
+            ctx.fillStyle = '#edf3f7';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(attribution, frameRect.width - 6, frameRect.height - 10, attributionWidth - 12);
 
             return new Promise((resolve, reject) => {
                 canvas.toBlob((blob) => {
@@ -4044,10 +4146,10 @@
             });
         }
 
-        async function fetchAuroraMapViewBlob() {
+        async function fetchAuroraMapViewBlob(options = {}) {
             if (auroraMap && !auroraMapUsingFallback) {
                 try {
-                    return await renderInteractiveAuroraMapBlob();
+                    return await renderInteractiveAuroraMapBlob(options);
                 } catch (error) {
                     console.warn('Interactive map export failed, falling back to server render.', error);
                 }
@@ -4429,7 +4531,7 @@
             }
             
             // Mobile-optimized margins and font sizes
-            const mobileFontSize = isMobile ? 8 : 10;
+            const mobileFontSize = 10;
             
             // Timezone-aware time formatter for chart axes
             function chartTimeFormatter(val) {
@@ -4448,8 +4550,8 @@
             
             // Common ECharts grid settings
             const commonGrid = isMobile 
-                ? { left: 30, right: 5, top: 5, bottom: 18, containLabel: false }
-                : { left: 35, right: 8, top: 20, bottom: 20, containLabel: false };
+                ? { left: 36, right: 12, top: 22, bottom: 24, containLabel: false }
+                : { left: 38, right: 12, top: 22, bottom: 24, containLabel: false };
 
             // Earth reference line - shows which DSCOVR data is currently at Earth
             // Based on 10-min average solar wind speed to calculate L1->Earth travel time
@@ -4527,11 +4629,12 @@
                 scale: true,
                 axisLine: { show: false },
                 axisTick: { show: false },
-                axisLabel: { color: '#94a3b8', fontSize: mobileFontSize },
+                axisLabel: { color: '#9ba9b2', fontSize: mobileFontSize },
+                splitNumber: 4,
                 splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } }
             };
 
-            // 1. Solar Wind Speed with Gradient Fill
+            // 1. Solar wind speed
             if (hist.times && hist.speeds) {
                 
                 // Validate data exists and has minimum length
@@ -4561,12 +4664,6 @@
                         const minSpeed = Math.min(...speeds, 200);
                         const yMin = Math.max(250, Math.floor((Math.min(minSpeed, 420) - 40) / 25) * 25);
                         const yMax = Math.max(825, Math.ceil((maxSpeed + 80) / 25) * 25);
-                        
-                        // Use an explicit speed scale so the color bands stay consistent across refreshes.
-                        // 500 km/s should sit in the yellow band rather than looking quiet/green.
-                        function normalizeValue(val) {
-                            return Math.max(0, Math.min(1, (val - yMin) / (yMax - yMin)));
-                        }
                         
                         const chart = getChartInstance('chart-speed');
                         if (chart) {
@@ -4599,7 +4696,8 @@
                                 },
                                 tooltip: {
                                     trigger: 'axis',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                    backgroundColor: '#20292f',
                                     borderColor: 'rgba(255,255,255,0.1)',
                                     textStyle: { color: '#f8fafc' },
                                     formatter: (params) => `${Math.round(params[0].value[1])} km/s`
@@ -4609,19 +4707,9 @@
                                     data: timeSeriesData,
                                     smooth: 0.2,
                                     symbol: 'none',
-                                    lineStyle: { color: '#f8fafc', width: 2.5 },
+                                    lineStyle: { color: CHART_PALETTE.blue, width: 1.8 },
                                     areaStyle: {
-                                        color: new echarts.graphic.LinearGradient(0, 1, 0, 0, [
-                                            { offset: 0, color: 'rgba(34, 197, 94, 0.30)' },
-                                            { offset: normalizeValue(325), color: 'rgba(34, 197, 94, 0.28)' },
-                                            { offset: normalizeValue(400), color: 'rgba(163, 230, 53, 0.30)' },
-                                            { offset: normalizeValue(475), color: 'rgba(234, 179, 8, 0.32)' },
-                                            { offset: normalizeValue(550), color: 'rgba(245, 158, 11, 0.33)' },
-                                            { offset: normalizeValue(650), color: 'rgba(249, 115, 22, 0.35)' },
-                                            { offset: normalizeValue(775), color: 'rgba(239, 68, 68, 0.38)' },
-                                            { offset: normalizeValue(900), color: 'rgba(220, 38, 38, 0.42)' },
-                                            { offset: 1, color: 'rgba(190, 24, 93, 0.40)' }
-                                        ])
+                                        color: 'rgba(145, 183, 198, 0.10)'
                                     },
                                     markLine: earthNowTimeIso ? {
                                         silent: false,
@@ -4629,65 +4717,44 @@
                                         label: {
                                             show: true,
                                             formatter: 'Earth',
-                                            color: '#60a5fa',
+                                            color: CHART_PALETTE.blue,
                                             fontSize: isMobile ? 9 : 11,
                                             position: 'end'
                                         },
                                         lineStyle: {
-                                            color: '#60a5fa',
-                                            width: 2,
+                                            color: CHART_PALETTE.blue,
+                                            width: 1,
                                             type: 'dashed'
                                         },
                                         data: [{ xAxis: new Date(earthNowTimeIso).getTime() }]
                                     } : undefined
                                 }]
                             });
+                            setChartIntensityFills(chart, [INTENSITY_SCALES.speed]);
                         }
                         
                         const lastVal = hist.speeds[hist.speeds.length - 1];
                         const valElem = document.getElementById('chart-val-speed');
                         if (lastVal !== null && lastVal !== undefined) {
                             valElem.textContent = Math.round(lastVal) + ' km/s';
-                            if (lastVal >= 1000) valElem.style.color = '#ffffff';
-                            else if (lastVal >= 850) valElem.style.color = '#ec4899';
-                            else if (lastVal >= 775) valElem.style.color = '#ef4444';
-                            else if (lastVal >= 650) valElem.style.color = '#fb923c';
-                            else if (lastVal >= 475) valElem.style.color = '#facc15';
-                            else if (lastVal >= 400) valElem.style.color = '#d9f99d';
-                            else valElem.style.color = '#4ade80';
+                            if (lastVal >= 1000) valElem.style.color = CHART_PALETTE.extreme;
+                            else if (lastVal >= 850) valElem.style.color = CHART_PALETTE.extreme;
+                            else if (lastVal >= 775) valElem.style.color = CHART_PALETTE.storm;
+                            else if (lastVal >= 650) valElem.style.color = CHART_PALETTE.elevated;
+                            else if (lastVal >= 475) valElem.style.color = CHART_PALETTE.caution;
+                            else if (lastVal >= 400) valElem.style.color = CHART_PALETTE.quiet;
+                            else valElem.style.color = CHART_PALETTE.quiet;
                         }
                     }
                 }
             }
 
-            // 2. Density with Gradient
+            // 2. Proton density
             if (hist.densities) {
                 const densities = hist.densities.filter(d => d !== null && !isNaN(d));
                 if (densities.length === 0) {
                     console.warn('No valid density data');
                 } else {
-                    const maxDensity = Math.max(...densities, 1);
-                    const minDensity = Math.min(...densities, 0);
-                    const range = Math.max(maxDensity - minDensity, 1);
-                    const yMin = Math.max(0, minDensity - range * 0.3);
-                    const yMax = maxDensity + range * 2;
-                    
-                    // Calculate gradient stops based on density thresholds mapped to y-axis range
-                    const thresholds = [
-                        { value: 1, color: 'rgba(148, 163, 184, 0.2)' },    // Very low (slate)
-                        { value: 3, color: 'rgba(34, 197, 94, 0.2)' },      // Low (green)
-                        { value: 8, color: 'rgba(163, 230, 53, 0.26)' },      // Normal (lime)
-                        { value: 15, color: 'rgba(234, 179, 8, 0.3)' },     // Elevated (amber)
-                        { value: 25, color: 'rgba(249, 115, 22, 0.3)' },     // High (orange)
-                        { value: 40, color: 'rgba(239, 68, 68, 0.34)' },      // Very high (red)
-                        { value: 60, color: 'rgba(168, 85, 247, 0.34)' }      // Extreme (purple)
-                    ];
-                    
-                    const gradientStops = thresholds.map(t => {
-                        const normalizedPos = (t.value - yMin) / (yMax - yMin);
-                        return { offset: Math.max(0, Math.min(1, normalizedPos)), color: t.color };
-                    }).sort((a, b) => a.offset - b.offset);
-                    
                     const chart = getChartInstance('chart-density');
                     if (chart) {
                         // Format data for time-based rendering
@@ -4710,19 +4777,20 @@
                             yAxis: { ...commonYAxis },
                             tooltip: {
                                 trigger: 'axis',
-                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                backgroundColor: '#20292f',
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 textStyle: { color: '#f8fafc' },
-                                formatter: (params) => params[0].value[1]?.toFixed(1) || '--'
+                                formatter: (params) => (params[0].value[1]?.toFixed(1) || '--') + ' p/cm\u00b3'
                             },
                             series: [{
                                 type: 'line',
                                 data: timeSeriesData,
                                 smooth: 0.2,
                                 symbol: 'none',
-                                lineStyle: { color: '#f8fafc', width: 2.5 },
+                                lineStyle: { color: CHART_PALETTE.violet, width: 1.8 },
                                 areaStyle: {
-                                    color: new echarts.graphic.LinearGradient(0, 1, 0, 0, gradientStops)
+                                    color: 'rgba(179, 170, 201, 0.10)'
                                 },
                                 markLine: earthNowTimeIso ? {
                                     silent: false,
@@ -4730,43 +4798,33 @@
                                     label: {
                                         show: true,
                                         formatter: 'Earth',
-                                        color: '#60a5fa',
+                                        color: CHART_PALETTE.blue,
                                         fontSize: isMobile ? 9 : 11,
                                         position: 'end'
                                     },
                                     lineStyle: {
-                                        color: '#60a5fa',
-                                        width: 2,
+                                        color: CHART_PALETTE.blue,
+                                        width: 1,
                                         type: 'dashed'
                                     },
                                     data: [{ xAxis: new Date(earthNowTimeIso).getTime() }]
                                 } : undefined
                             }]
                         });
+                        setChartIntensityFills(chart, [INTENSITY_SCALES.density]);
                     }
                     
                     const lastVal = hist.densities[hist.densities.length - 1];
-                    document.getElementById('chart-val-density').textContent = lastVal !== null && lastVal !== undefined ? lastVal.toFixed(1) : '--';
+                    document.getElementById('chart-val-density').textContent = lastVal !== null && lastVal !== undefined ? lastVal.toFixed(1) + ' p/cm\u00b3' : '--';
                 }
             }
 
-            // 3. Bt with Gradient
+            // 3. Total interplanetary magnetic field
             if (hist.bts) {
                 const bts = hist.bts.filter(b => b !== null && !isNaN(b));
                 if (bts.length === 0) {
                     console.warn('No valid Bt data');
                 } else {
-                    const maxBt = Math.max(...bts, 10);
-                    const minBt = Math.min(...bts, 0);
-                    const yMin = Math.max(0, minBt - 2);
-                    const yMax = maxBt + 3;
-                    
-                    // Calculate gradient stops based on Bt thresholds mapped to chart range
-                    // Bt thresholds: 5 (quiet), 10 (moderate), 15 (active), 20 (storm), 30+ (severe)
-                    function normalizeBt(val) {
-                        return Math.max(0, Math.min(1, (val - yMin) / (yMax - yMin)));
-                    }
-                    
                     const chart = getChartInstance('chart-bt');
                     if (chart) {
                         // Format data for time-based rendering
@@ -4789,7 +4847,8 @@
                             yAxis: { ...commonYAxis },
                             tooltip: {
                                 trigger: 'axis',
-                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                backgroundColor: '#20292f',
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 textStyle: { color: '#f8fafc' },
                                 formatter: (params) => (params[0].value[1]?.toFixed(1) || '--') + ' nT'
@@ -4799,17 +4858,9 @@
                                 data: timeSeriesData,
                                 smooth: 0.2,
                                 symbol: 'none',
-                                lineStyle: { color: '#f8fafc', width: 2.5 },
+                                lineStyle: { color: CHART_PALETTE.teal, width: 1.8 },
                                 areaStyle: {
-                                    color: new echarts.graphic.LinearGradient(0, 1, 0, 0, [
-                                        { offset: 0, color: 'rgba(34, 197, 94, 0.22)' },
-                                        { offset: normalizeBt(5), color: 'rgba(34, 197, 94, 0.22)' },
-                                        { offset: normalizeBt(8), color: 'rgba(163, 230, 53, 0.28)' },
-                                        { offset: normalizeBt(12), color: 'rgba(234, 179, 8, 0.32)' },
-                                        { offset: normalizeBt(18), color: 'rgba(249, 115, 22, 0.32)' },
-                                        { offset: normalizeBt(25), color: 'rgba(239, 68, 68, 0.36)' },
-                                        { offset: 1, color: 'rgba(168, 85, 247, 0.36)' }
-                                    ])
+                                    color: 'rgba(160, 196, 188, 0.10)'
                                 },
                                 markLine: earthNowTimeIso ? {
                                     silent: false,
@@ -4817,19 +4868,20 @@
                                     label: {
                                         show: true,
                                         formatter: 'Earth',
-                                        color: '#60a5fa',
+                                        color: CHART_PALETTE.blue,
                                         fontSize: isMobile ? 9 : 11,
                                         position: 'end'
                                     },
                                     lineStyle: {
-                                        color: '#60a5fa',
-                                        width: 2,
+                                        color: CHART_PALETTE.blue,
+                                        width: 1,
                                         type: 'dashed'
                                     },
                                     data: [{ xAxis: new Date(earthNowTimeIso).getTime() }]
                                 } : undefined
                             }]
                         });
+                        setChartIntensityFills(chart, [INTENSITY_SCALES.bt]);
                     }
                     
                     const lastVal = hist.bts[hist.bts.length - 1];
@@ -4849,8 +4901,8 @@
                     const yMax = maxBz + 2;
                     
                     // Create separate data arrays for positive and negative values
-                    const positiveData = hist.bzs.map(v => (v !== null && v >= 0) ? v : 0);
-                    const negativeData = hist.bzs.map(v => (v !== null && v < 0) ? v : 0);
+                    const positiveData = hist.bzs.map(v => v === null ? null : Math.max(0, v));
+                    const negativeData = hist.bzs.map(v => v === null ? null : Math.min(0, v));
                     
                     const chart = getChartInstance('chart-bz');
                     if (chart) {
@@ -4861,7 +4913,7 @@
                         
                         chart.setOption({
                             backgroundColor: 'transparent',
-                            grid: { left: 35, right: 10, top: 20, bottom: 20, containLabel: false },
+                            grid: commonGrid,
                             xAxis: {
                                 type: 'time',
                                 axisLine: { show: false },
@@ -4876,7 +4928,8 @@
                             yAxis: { ...commonYAxis },
                             tooltip: {
                                 trigger: 'axis',
-                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                backgroundColor: '#20292f',
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 textStyle: { color: '#f8fafc' },
                                 formatter: function(params) {
@@ -4894,7 +4947,7 @@
                                     symbol: 'none',
                                     lineStyle: { width: 0 },
                                     areaStyle: {
-                                        color: 'rgba(74, 222, 128, 0.32)',
+                                        color: 'rgba(143, 186, 163, 0.14)',
                                         origin: 0
                                     },
                                     stack: 'bz'
@@ -4907,7 +4960,7 @@
                                     symbol: 'none',
                                     lineStyle: { width: 0 },
                                     areaStyle: {
-                                        color: 'rgba(248, 113, 113, 0.32)',
+                                        color: 'rgba(213, 140, 133, 0.18)',
                                         origin: 0
                                     },
                                     stack: 'bz'
@@ -4918,7 +4971,7 @@
                                     data: timeSeriesDataBz,
                                     smooth: 0.2,
                                     symbol: 'none',
-                                    lineStyle: { color: '#f8fafc', width: 2.5 },
+                                    lineStyle: { color: '#d8e1e5', width: 1.8 },
                                     markLine: {
                                         silent: true,
                                         symbol: 'none',
@@ -4937,13 +4990,13 @@
                                         label: {
                                             show: true,
                                             formatter: 'Earth',
-                                            color: '#60a5fa',
+                                            color: CHART_PALETTE.blue,
                                             fontSize: isMobile ? 9 : 11,
                                             position: 'end'
                                         },
                                         lineStyle: {
-                                            color: '#60a5fa',
-                                            width: 2,
+                                            color: CHART_PALETTE.blue,
+                                            width: 1,
                                             type: 'dashed'
                                         },
                                         data: [{ xAxis: new Date(earthNowTimeIso).getTime() }]
@@ -4952,13 +5005,14 @@
                             ],
                             legend: { show: false }
                         });
+                        setChartIntensityFills(chart, [INTENSITY_SCALES.bzNorth, INTENSITY_SCALES.bzSouth]);
                     }
                     
                     const lastVal = hist.bzs[hist.bzs.length - 1];
                     const valElem = document.getElementById('chart-val-bz');
                     if (lastVal !== null) {
                         valElem.textContent = lastVal.toFixed(1) + ' nT';
-                        valElem.style.color = lastVal < 0 ? '#ff4444' : '#4ade80';
+                        valElem.style.color = lastVal < 0 ? CHART_PALETTE.storm : CHART_PALETTE.quiet;
                     }
                 }
             }
@@ -4985,7 +5039,8 @@
                             data: mag.goes18_hp,
                             symbol: 'none',
                             smooth: 0.2,
-                            lineStyle: { color: '#60a5fa', width: 2 }
+                            lineStyle: { color: CHART_PALETTE.blue, width: 1.8 },
+                            itemStyle: { color: CHART_PALETTE.blue }
                         });
                     }
                     if (has19) {
@@ -4995,7 +5050,8 @@
                             data: mag.goes19_hp,
                             symbol: 'none',
                             smooth: 0.2,
-                            lineStyle: { color: '#f87171', width: 2 }
+                            lineStyle: { color: CHART_PALETTE.elevated, width: 1.8 },
+                            itemStyle: { color: CHART_PALETTE.elevated }
                         });
                     }
                     
@@ -5016,7 +5072,8 @@
                             yAxis: { ...commonYAxis, name: 'nT', nameLocation: 'middle', nameGap: 25 },
                             tooltip: {
                                 trigger: 'axis',
-                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                backgroundColor: '#20292f',
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 textStyle: { color: '#f8fafc' },
                                 formatter: function(params) {
@@ -5068,12 +5125,12 @@
                 if (badge) {
                     if (substormActive) {
                         badge.textContent = 'SUBSTORM: ACTIVE';
-                        badge.style.borderColor = '#ef4444';
-                        badge.style.color = '#ef4444';
+                        badge.style.borderColor = CHART_PALETTE.storm;
+                        badge.style.color = CHART_PALETTE.storm;
                     } else {
                         badge.textContent = 'SUBSTORM: INACTIVE';
-                        badge.style.borderColor = '#10b981';
-                        badge.style.color = '#10b981';
+                        badge.style.borderColor = CHART_PALETTE.quiet;
+                        badge.style.color = CHART_PALETTE.quiet;
                     }
                 }
             }
@@ -5093,7 +5150,7 @@
                     const barData = values.map(v => ({
                         value: v,
                         itemStyle: {
-                            color: v < 30 ? '#6b7280' : v < 50 ? '#22c55e' : v < 100 ? '#f59e0b' : '#ef4444'
+                            color: v < 30 ? CHART_PALETTE.muted : v < 50 ? CHART_PALETTE.quiet : v < 100 ? CHART_PALETTE.caution : CHART_PALETTE.storm
                         }
                     }));
                     
@@ -5106,7 +5163,8 @@
                             yAxis: { ...commonYAxis, min: 0 },
                             tooltip: {
                                 trigger: 'axis',
-                                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                                confine: true,
+                                backgroundColor: '#20292f',
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 textStyle: { color: '#f8fafc' },
                                 formatter: (params) => Math.round(params[0].value) + ' GW'
@@ -5147,6 +5205,7 @@
                     if (chart && !chart.isDisposed()) {
                         try {
                             chart.resize();
+                            refreshChartIntensityFills(chart);
                         } catch (e) {
                             console.warn(`Failed to resize chart ${id}:`, e);
                         }
@@ -5200,14 +5259,14 @@
             kpFill.style.width = `${kpPercent}%`;
             
             // Apply Kp color scale
-            if (kp >= 9) kpFill.style.background = '#ec4899';      // Kp9 (G5): Pink
-            else if (kp >= 8) kpFill.style.background = '#a855f7'; // Kp8 (G4): Purple
-            else if (kp >= 7) kpFill.style.background = '#ef4444'; // Kp7 (G3): Red
-            else if (kp >= 6) kpFill.style.background = '#fb923c'; // Kp6 (G2): Orange
-            else if (kp >= 5) kpFill.style.background = '#fbbf24'; // Kp5 (G1): Yellow
-            else if (kp >= 4) kpFill.style.background = '#84cc16'; // Kp4: Light Green
-            else if (kp >= 3) kpFill.style.background = '#166534'; // Kp3: Dark Green
-            else kpFill.style.background = '#6b7280';              // Kp0-2: Gray
+            if (kp >= 9) kpFill.style.background = CHART_PALETTE.extreme;      // Kp9 (G5): Pink
+            else if (kp >= 8) kpFill.style.background = CHART_PALETTE.violet; // Kp8 (G4): Purple
+            else if (kp >= 7) kpFill.style.background = CHART_PALETTE.storm; // Kp7 (G3): Red
+            else if (kp >= 6) kpFill.style.background = CHART_PALETTE.elevated; // Kp6 (G2): Orange
+            else if (kp >= 5) kpFill.style.background = CHART_PALETTE.caution; // Kp5 (G1): Yellow
+            else if (kp >= 4) kpFill.style.background = CHART_PALETTE.quiet; // Kp4: Active
+            else if (kp >= 3) kpFill.style.background = CHART_PALETTE.quiet; // Kp3: Unsettled
+            else kpFill.style.background = CHART_PALETTE.muted;              // Kp0-2: Gray
 
             const mobileKpEl = document.getElementById('mobile-kp-value');
             if (mobileKpEl) {
@@ -5221,16 +5280,16 @@
             console.log('[G_SCALE] Using live NOAA G-scale: G' + gScale);
             
             const gElem = document.getElementById('g-scale-display');
-            gElem.innerHTML = `G${gScale} <span style="font-size: 0.8rem; font-weight: 400; opacity: 0.7;">STORM SCALE</span>`;
+            gElem.innerHTML = `G${gScale} <span>NOAA storm scale</span>`;
             
             if (gScale >= 4) {
                 gElem.style.color = 'var(--danger)';
                 gElem.style.opacity = '1';
-                gElem.style.textShadow = '0 0 20px rgba(248, 113, 113, 0.5)';
+                gElem.style.textShadow = 'none';
             } else if (gScale >= 1) {
                 gElem.style.color = 'var(--warning)';
                 gElem.style.opacity = '1';
-                gElem.style.textShadow = '0 0 15px rgba(251, 191, 36, 0.3)';
+                gElem.style.textShadow = 'none';
             } else {
                 gElem.style.color = 'var(--text-secondary)';
                 gElem.style.opacity = '0.5';
@@ -5251,14 +5310,14 @@
                 mobileWindEl.textContent = solarWind.speed !== null && solarWind.speed !== undefined ? Math.round(Number(solarWind.speed)) + ' km/s' : '--';
             }
             if (solarWind.density !== null && solarWind.density !== undefined && densityEl && densityEl.textContent === '--') {
-                densityEl.textContent = Number(solarWind.density).toFixed(1);
+                densityEl.textContent = Number(solarWind.density).toFixed(1) + ' p/cm\u00b3';
             }
             if (solarWind.bt !== null && solarWind.bt !== undefined && btEl && btEl.textContent === '--') {
                 btEl.textContent = Number(solarWind.bt).toFixed(1) + ' nT';
             }
             if (solarWind.bz !== null && solarWind.bz !== undefined && bzEl && bzEl.textContent === '--') {
                 bzEl.textContent = Number(solarWind.bz).toFixed(1) + ' nT';
-                bzEl.style.color = Number(solarWind.bz) < 0 ? '#ff4444' : '#4ade80';
+                bzEl.style.color = Number(solarWind.bz) < 0 ? CHART_PALETTE.storm : CHART_PALETTE.quiet;
             }
 
             const mobileBzEl = document.getElementById('mobile-bz-value');
@@ -5266,7 +5325,7 @@
                 if (solarWind.bz !== null && solarWind.bz !== undefined) {
                     const bzValue = Number(solarWind.bz);
                     mobileBzEl.textContent = bzValue.toFixed(1) + ' nT';
-                    mobileBzEl.style.color = bzValue < 0 ? '#ef4444' : '#22c55e';
+                    mobileBzEl.style.color = bzValue < 0 ? CHART_PALETTE.storm : CHART_PALETTE.quiet;
                 } else {
                     mobileBzEl.textContent = '--';
                     mobileBzEl.style.color = 'var(--text-primary)';
@@ -5392,7 +5451,7 @@
                 throw new Error('Dashboard grid not found');
             }
 
-            const rootStyles = getComputedStyle(document.documentElement);
+            const rootStyles = getComputedStyle(document.body);
             const backgroundColor = rootStyles.getPropertyValue('--bg-dark').trim() || '#0a0a0a';
 
             if (!options.preferManual && !auroraMap && window.htmlToImage && typeof window.htmlToImage.toCanvas === 'function') {
@@ -5428,17 +5487,27 @@
 
             const previousScrollX = window.scrollX;
             const previousScrollY = window.scrollY;
+            const previousMapCenter = auroraMap?.getCenter();
+            const previousMapZoom = auroraMap?.getZoom();
 
             dashboard.classList.add('export-desktop');
 
             try {
                 await waitForAnimationFrames(2);
+                if (auroraMap) {
+                    auroraMap.invalidateSize({ pan: false });
+                    auroraMap.setView(previousMapCenter, previousMapZoom, { animate: false, reset: true });
+                }
                 resizeAllCharts();
                 await waitForAnimationFrames(3);
                 return await work();
             } finally {
                 dashboard.classList.remove('export-desktop');
                 await waitForAnimationFrames(2);
+                if (auroraMap) {
+                    auroraMap.invalidateSize({ pan: false });
+                    auroraMap.setView(previousMapCenter, previousMapZoom, { animate: false, reset: true });
+                }
                 resizeAllCharts();
                 window.scrollTo(previousScrollX, previousScrollY);
             }
@@ -5475,7 +5544,7 @@
             canvas.width = width;
             canvas.height = height;
 
-            const rootStyles = getComputedStyle(document.documentElement);
+            const rootStyles = getComputedStyle(document.body);
             const backgroundColor = rootStyles.getPropertyValue('--bg-dark').trim() || '#0a0a0a';
             const cardColor = rootStyles.getPropertyValue('--bg-card').trim() || '#11161b';
             const borderColor = rootStyles.getPropertyValue('--border').trim() || 'rgba(180, 215, 228, 0.10)';
@@ -5546,7 +5615,7 @@
             const mapRect = rectToCanvas(mapTarget);
             let mapImg;
             if (auroraMap && !auroraMapUsingFallback) {
-                const mapBlob = await fetchAuroraMapViewBlob();
+                const mapBlob = await fetchAuroraMapViewBlob({ includeTitle: false });
                 const mapUrl = URL.createObjectURL(mapBlob);
                 try {
                     mapImg = await loadImage(mapUrl);
@@ -5557,6 +5626,18 @@
                 mapImg = await loadImage(mapImage.src);
             }
             ctx.drawImage(mapImg, mapRect.x, mapRect.y, mapRect.width, mapRect.height);
+
+            const mapHeader = dashboard.querySelector('.aurora-map-toolbar');
+            if (mapHeader) {
+                const headerRect = rectToCanvas(mapHeader);
+                ctx.fillStyle = '#e2e8eb';
+                ctx.font = `600 ${13 * scale}px Inter, sans-serif`;
+                ctx.fillText('Live auroral oval', headerRect.x + 16 * scale, headerRect.y + 23 * scale);
+                ctx.fillStyle = '#9ba9b2';
+                ctx.font = `400 ${10 * scale}px Inter, sans-serif`;
+                ctx.fillText(document.getElementById('aurora-map-updated').textContent,
+                    headerRect.x + 16 * scale, headerRect.y + 40 * scale);
+            }
 
             const topPanels = panelElements.filter((panel) => {
                 return panel.classList.contains('chart-panel') && !panel.classList.contains('bottom-charts-panel');
@@ -5575,8 +5656,8 @@
             const kpTitleY = kpPanelRect.y + Math.max(32, kpPanelRect.height * 0.28);
 
             ctx.fillStyle = '#94a3b8';
-            ctx.font = `700 ${Math.max(20, kpPanelRect.height * 0.12)}px Outfit, Inter, sans-serif`;
-            ctx.fillText('PLANETARY K-INDEX', kpPanelRect.x + kpPaddingX, kpTitleY);
+            ctx.font = `500 ${13 * scale}px Inter, sans-serif`;
+            ctx.fillText('Planetary Kp index', kpPanelRect.x + kpPaddingX, kpTitleY);
 
             ctx.fillStyle = '#f8fafc';
             ctx.font = `700 ${Math.max(34, kpPanelRect.height * 0.2)}px JetBrains Mono, monospace`;
@@ -5602,14 +5683,14 @@
             const bzValue = document.getElementById('chart-val-bz').textContent;
             const bzNumeric = parseFloat(bzValue);
             const bzDirection = bzNumeric >= 0 ? 'NORTH' : 'SOUTH';
-            const bzColor = bzNumeric >= 0 ? '#4ade80' : '#ef4444';
+            const bzColor = bzNumeric >= 0 ? CHART_PALETTE.quiet : CHART_PALETTE.storm;
             const bzDisplay = `${bzValue} ${bzDirection}`;
 
             const rightChartMeta = [
-                { id: 'chart-speed', title: 'SOLAR WIND SPEED', value: document.getElementById('chart-val-speed').textContent, color: '#f8fafc' },
-                { id: 'chart-density', title: 'PROTON DENSITY', value: document.getElementById('chart-val-density').textContent, color: '#f8fafc' },
-                { id: 'chart-bt', title: 'IMF BT', value: document.getElementById('chart-val-bt').textContent, color: '#f8fafc' },
-                { id: 'chart-bz', title: 'IMF BZ', value: bzDisplay, color: bzColor }
+                { id: 'chart-speed', title: 'Solar wind speed', value: document.getElementById('chart-val-speed').textContent, color: getComputedStyle(document.getElementById('chart-val-speed')).color },
+                { id: 'chart-density', title: 'Proton density', value: document.getElementById('chart-val-density').textContent, color: '#e2e8eb' },
+                { id: 'chart-bt', title: 'IMF Bt', value: document.getElementById('chart-val-bt').textContent, color: '#e2e8eb' },
+                { id: 'chart-bz', title: 'IMF Bz', value: bzDisplay, color: bzColor }
             ];
 
             for (let index = 0; index < rightChartMeta.length; index += 1) {
@@ -5622,15 +5703,15 @@
                 await drawChartImage(meta.id);
 
                 const panelRect = rectToCanvas(panel);
-                const labelY = panelRect.y + Math.max(30, panelRect.height * 0.18);
+                const labelY = panelRect.y + 28 * scale;
                 const panelPadding = Math.max(18, panelRect.width * 0.03);
 
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = `700 ${Math.max(18, panelRect.height * 0.11)}px Outfit, Inter, sans-serif`;
+                ctx.font = `500 ${12 * scale}px Inter, sans-serif`;
                 ctx.fillText(meta.title, panelRect.x + panelPadding, labelY);
 
                 ctx.fillStyle = meta.color;
-                ctx.font = `700 ${Math.max(28, panelRect.height * 0.16)}px JetBrains Mono, monospace`;
+                ctx.font = `500 ${18 * scale}px JetBrains Mono, monospace`;
                 ctx.textAlign = 'right';
                 ctx.fillText(meta.value, panelRect.x + panelRect.width - panelPadding, labelY + 4 * scale);
                 ctx.textAlign = 'left';
@@ -5643,8 +5724,8 @@
                 const magRect = rectToCanvas(bottomMagWrapper);
                 const padding = Math.max(18, magRect.width * 0.03);
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = `700 ${Math.max(18, magRect.height * 0.1)}px Outfit, Inter, sans-serif`;
-                ctx.fillText('GOES MAGNETOMETER', magRect.x + padding, magRect.y + Math.max(30, magRect.height * 0.16));
+                ctx.font = `500 ${12 * scale}px Inter, sans-serif`;
+                ctx.fillText('GOES magnetometer', magRect.x + padding, magRect.y + 28 * scale);
             }
 
             if (bottomPowerWrapper) {
@@ -5653,13 +5734,13 @@
                 const powerVal = document.getElementById('chart-val-power').textContent;
 
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = `700 ${Math.max(18, powerRect.height * 0.1)}px Outfit, Inter, sans-serif`;
-                ctx.fillText('HEMISPHERIC POWER', powerRect.x + padding, powerRect.y + Math.max(30, powerRect.height * 0.16));
+                ctx.font = `500 ${12 * scale}px Inter, sans-serif`;
+                ctx.fillText('Hemispheric power', powerRect.x + padding, powerRect.y + 28 * scale);
 
                 ctx.fillStyle = '#f8fafc';
-                ctx.font = `700 ${Math.max(28, powerRect.height * 0.13)}px JetBrains Mono, monospace`;
+                ctx.font = `500 ${18 * scale}px JetBrains Mono, monospace`;
                 ctx.textAlign = 'right';
-                ctx.fillText(powerVal, powerRect.x + powerRect.width - padding, powerRect.y + Math.max(34, powerRect.height * 0.17));
+                ctx.fillText(powerVal, powerRect.x + powerRect.width - padding, powerRect.y + 32 * scale);
                 ctx.textAlign = 'left';
             }
 
@@ -6411,10 +6492,6 @@
             }, 3000);
         }
         
-        function toggleMobileMenu() {
-            const navLinks = document.getElementById('nav-links');
-            navLinks.classList.toggle('active');
-        }
     </script>
 </body>
 </html>
