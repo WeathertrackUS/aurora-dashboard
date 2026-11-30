@@ -1,7 +1,7 @@
 [
   {
-    "enabled": false,
-    "message": "The SWPC (Space Weather Prediction Center) has issued a G3 (Strong) Geomagnetic Storm WATCH for Thu, Jun 4 & Fri, Jun 5 (UTC). Moderate-Strong Geomagnetic Storming is possible. https://www.swpc.noaa.gov/products/alerts-watches-and-warnings",
+    "enabled": true,
+    "message": "This site will be decommissioned on December 5, 2026. Please visit aguacerowx.com for space weather data. We will no longer be maintaining this site, and this site will no longer be accessible. However, a formal WTUS Website is in the works in the future. Stay tuned for updates on our X page. https://x.com/weathertrackus",
     "issue_repo": "WeathertrackUS/aurora-dashboard",
     "type": "warning",
     "dismissible": true

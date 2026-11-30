@@ -50,6 +50,46 @@ http://localhost:5000
 
 The dashboard will automatically refresh every 60 seconds with the latest data.
 
+## Historical Data archive
+
+Open `/historical` to explore a UTC day, or share a link such as
+`/historical?date=2024-05-10`. The initial example is the May 2024 storm.
+Previous/next-day controls, notable-event shortcuts, linked chart zoom, an event
+timeline, original daily reports, and a JSON download are included. The flare
+explorer searches up to 366 inclusive days by date, minimum flare class, and NOAA
+active-region number (for example, 13664 or the abbreviated 3664).
+
+The archive uses public endpoints without API keys:
+
+| Record | Provider | Coverage used here |
+| --- | --- | --- |
+| One-minute GOES X-ray flux, both channels | NOAA NCEI GOES science NetCDF | 1995 onward, with instrument gaps |
+| Flare detections, timing, and region associations | NOAA GOES science flare catalog | 1995 onward |
+| Three-hour planetary Kp | GFZ, CC BY 4.0 | 1932 onward |
+| Hourly solar wind, IMF, Dst, energetic protons, sunspot number, F10.7 | NASA OMNI / CDAWeb; Dst from WDC Kyoto | 1963 onward; channel coverage varies |
+| CMEs, particle events, storms, shocks, high-speed streams | NASA CCMC DONKI public web services | 2010 onward; selected events |
+| Region snapshots, activity reports, solar/radio event logs | NOAA / USAF reports archived at NCEI | Varies by report and date |
+
+Publication delays and instrument gaps are shown explicitly. Missing or flagged
+measurements remain null; current readings are never substituted for an archived
+day. GOES science calibration can differ from operational flare classifications.
+OMNI plots use hourly measurements, not reconstructed minute-level values.
+Reports retain their original issue dates, observation windows, and forecasts.
+Active regions are solar regions; these records do not establish local aurora
+visibility. Helioviewer opens at the selected day's noon UTC for image exploration.
+
+The implementation is in `historical_archive.py`, `templates/historical.html`,
+`static/historical.js`, and `static/historical.css`. Install the updated
+`requirements.txt` (including `netCDF4`) and restart the application after updating.
+Source downloads have timeouts, an 8 MiB per-response limit, and a 40 MiB bounded
+in-process cache with a 30-minute lifetime. Each source loads independently.
+
+Run archive parser and endpoint checks with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
 ## System Alerts Configuration
 
 The dashboard supports displaying system-wide alerts for communicating known issues or maintenance windows to users.

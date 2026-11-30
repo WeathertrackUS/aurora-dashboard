@@ -1,4 +1,5 @@
 from flask import Flask, render_template, jsonify, send_file, request, Response
+from historical_archive import archive as historical_archive_blueprint
 import requests
 import re
 from datetime import datetime, timezone, timedelta
@@ -67,6 +68,7 @@ if os.path.isdir(METROPOLIS_DIR):
         print('Error registering local fonts:', e)
 
 app = Flask(__name__)
+app.register_blueprint(historical_archive_blueprint)
 
 # External data endpoints
 PLASMA_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json"
@@ -3336,158 +3338,6 @@ def historical_sdo_images():
         traceback.print_exc()
         return jsonify({'images': [], 'error': str(e)})
 
-
-@app.route('/api/historical/goes-xray')
-def historical_goes_xray():
-    """Fetch historical GOES X-ray flux (1-minute resolution) for a date range from CDAWeb HAPI.
-    Returns records: {'t': ISO, 'xrs_long': val, 'xrs_short': val}
-    Uses GOES-17 or GOES-16 XRS 1-minute data from CDAWeb.
-    """
-    start = request.args.get('start', '')
-    end = request.args.get('end', '')
-    if not start or not end:
-        return jsonify({'data': []})
-    
-    try:
-        hapi_url = "https://cdaweb.gsfc.nasa.gov/hapi/data"
-        
-        # Try GOES-16 and GOES-17 XRS 1-minute averaged datasets
-        # Parameters: xrsa_flux (0.5-4 Angstrom), xrsb_flux (1-8 Angstrom)
-        candidates = [
-            ('GOES16_XRS_1M', 'xrsa_flux,xrsb_flux'),  # GOES-16 1-min
-            ('GOES17_XRS_1M', 'xrsa_flux,xrsb_flux'),  # GOES-17 1-min
-            ('G16_XRSF_1M', 'xrsa_flux,xrsb_flux'),
-            ('G17_XRSF_1M', 'xrsa_flux,xrsb_flux')
-        ]
-        
-        for dataset_id, params in candidates:
-            try:
-                params_req = {
-                    'id': dataset_id,
-                    'parameters': params,
-                    'time.min': f'{start}T00:00:00Z',
-                    'time.max': f'{end}T23:59:59Z',
-                    'format': 'json'
-                }
-                resp = requests.get(hapi_url, params=params_req, timeout=60)
-                
-                if resp.status_code != 200:
-                    continue
-                
-                data = resp.json()
-                rows = data.get('data', [])
-                if not rows:
-                    continue
-                
-                # Row format: [time, xrsa_flux, xrsb_flux]
-                # xrsa = 0.5-4 Angstrom (short channel)
-                # xrsb = 1-8 Angstrom (long channel)
-                result = []
-                for row in rows:
-                    try:
-                        time_str = row[0]
-                        xrsa = row[1] if row[1] is not None and row[1] > 0 and row[1] < 1 else None  # Filter bad data
-                        xrsb = row[2] if row[2] is not None and row[2] > 0 and row[2] < 1 else None
-                        result.append({
-                            't': time_str,
-                            'xrs_short': xrsa,  # 0.5-4 Angstrom
-                            'xrs_long': xrsb    # 1-8 Angstrom
-                        })
-                    except Exception:
-                        continue
-                
-                if result:
-                    print(f"[HISTORICAL] GOES X-ray: fetched {len(result)} records from {dataset_id}")
-                    return jsonify({'data': result})
-                    
-            except Exception as e:
-                print(f"[HISTORICAL] GOES X-ray attempt error for {dataset_id}: {e}")
-                continue
-        
-        # If CDAWeb fails, try SWPC rolling products as fallback (only for recent dates)
-        swpc_urls = [
-            'https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json',
-            'https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json'
-        ]
-        
-        # Parse start/end datetimes for filtering
-        try:
-            start_dt = datetime.fromisoformat(f'{start}T00:00:00+00:00')
-            end_dt = datetime.fromisoformat(f'{end}T23:59:59+00:00')
-        except Exception as e:
-            print(f"[HISTORICAL] GOES X-ray: invalid date format {start}/{end}: {e}")
-            print(f"[HISTORICAL] GOES X-ray: no data found for {start} to {end}")
-            return jsonify({'data': []})
-        
-        for url in swpc_urls:
-            try:
-                resp = requests.get(url, timeout=15)
-                if resp.status_code != 200:
-                    continue
-                
-                swpc_data = resp.json()
-                if not swpc_data or not isinstance(swpc_data, list):
-                    continue
-                
-                # SWPC JSON format: list of dict with time_tag, energy, flux
-                # energy: "0.1-0.8nm" (long/1-8Å) or "0.05-0.4nm" (short/0.5-4Å)
-                by_time = {}
-                filtered_count = 0
-                for item in swpc_data:
-                    if not isinstance(item, dict):
-                        continue
-                    t_str = item.get('time_tag', '')
-                    if not t_str:
-                        continue
-                    
-                    # Filter by date range
-                    try:
-                        item_dt = datetime.fromisoformat(t_str.replace('Z', '+00:00'))
-                        if not (start_dt <= item_dt <= end_dt):
-                            continue
-                        filtered_count += 1
-                    except Exception as e:
-                        # Skip items with unparseable timestamps
-                        continue
-                    
-                    if t_str not in by_time:
-                        by_time[t_str] = {}
-                    
-                    energy = item.get('energy', '')
-                    flux = item.get('flux')
-                    if flux is not None and flux > 0 and flux < 1:
-                        if '0.1-0.8' in energy:  # 0.1-0.8nm = 1-8 Angstrom (long)
-                            by_time[t_str]['xrs_long'] = flux
-                        elif '0.05-0.4' in energy:  # 0.05-0.4nm = 0.5-4 Angstrom (short)
-                            by_time[t_str]['xrs_short'] = flux
-                
-                # Build result array combining both channels
-                result = []
-                for t in sorted(by_time.keys()):
-                    vals = by_time[t]
-                    if 'xrs_long' in vals and 'xrs_short' in vals:
-                        result.append({
-                            't': t,
-                            'xrs_long': vals['xrs_long'],
-                            'xrs_short': vals['xrs_short']
-                        })
-                
-                if result:
-                    print(f"[HISTORICAL] GOES X-ray: fetched {len(result)} records from SWPC {url} (filtered {filtered_count} items in range)")
-                    return jsonify({'data': result})
-                    
-            except Exception as e:
-                print(f"[HISTORICAL] GOES X-ray SWPC error for {url}: {e}")
-                continue
-        
-        print(f"[HISTORICAL] GOES X-ray: no data found for {start} to {end}")
-        return jsonify({'data': []})
-        
-    except Exception as e:
-        print(f"[HISTORICAL] GOES X-ray error: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'data': []})
 
 @app.route('/api/solar-data')
 def get_solar_data():

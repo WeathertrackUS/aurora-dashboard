@@ -10,3 +10,4 @@ gunicorn>=21.2.0
 astral>=3.2
 timezonefinder>=8.0.0
 ephem>=4.2
+netCDF4>=1.6
