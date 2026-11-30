@@ -1,7 +1,7 @@
 [
   {
     "enabled": true,
-    "message": "This site will be decommissioned on December 5, 2026. Please visit aguacerowx.com for space weather data. We will no longer be maintaining this site, and this site will no longer be accessible. However, a formal WTUS Website is in the works in the future. Stay tuned for updates on our X page. https://x.com/weathertrackus",
+    "message": "This site will be decommissioned on December 5, 2026. Please visit https://aguacerowx.com for space weather data. We will no longer be maintaining this site, and this site will no longer be accessible. However, a formal WTUS Website is in the works in the future. Stay tuned for updates on our X page. https://x.com/weathertrackus",
     "issue_repo": "WeathertrackUS/aurora-dashboard",
     "type": "warning",
     "dismissible": true
